@@ -17,7 +17,8 @@ body{display:flex;align-items:center;justify-content:center;min-height:100vh;tex
 <div id="msg">טוען את ההדגמה...</div>
 <script>
 (function(){
-/* גרסת הדגמה: אותו לוח, אבל כל הנתונים הם דוגמה והשינויים נשמרים רק בזיכרון הדף. אין חיבור לגיליון האמיתי. */
+/* גרסת הדגמה: אותו לוח עם האירועים האמיתיים (בלי טלפונים, שכירויות ואירועים פרטיים), במצב קריאה בלבד.
+   כל שינוי נשמר רק בזיכרון הדף ונעלם ברענון. אין שום כתיבה לגיליון. */
 var EXEC='https://script.google.com/macros/s/AKfycbzCUiuq-UOI3A7BjGFiJmYDOuRp-hA0x927z90yHnghk6tRRScxyCCe3hIhbfVqkWimzA/exec';
 
 /* אחסון בזיכרון בלבד, כדי לא לגעת בכניסה של הלוח האמיתי באותו דפדפן */
@@ -25,42 +26,15 @@ var mem={mb_cred:JSON.stringify({email:'demo@example.com',token:'demo'})};
 var fakeLS={getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}};
 try{Object.defineProperty(window,'localStorage',{get:function(){return fakeLS},configurable:true})}catch(e){}
 
-/* נתוני דוגמה, יחסית לשבוע הנוכחי */
-function pad(n){return (n<10?'0':'')+n}
-function isoLocal(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
-var base=new Date();base.setHours(12,0,0,0);base.setDate(base.getDate()-base.getDay());
 var DB={events:[],places:[]};
-var n=0;
-function add(day,place,room,start,end,act,count,contact,shelter,sub,weeks,first){
-  var sid=weeks>1?'ser'+(n+1):'';
-  for(var w=first||0;w<(first||0)+weeks;w++){
-    var d=new Date(base.getTime());d.setDate(d.getDate()+day+7*w);n++;
-    DB.events.push({id:'demo'+n,data:{date:isoLocal(d),place:place,room:room,start:start,end:end,timeText:'',activity:act,count:String(count),contact:contact,shelter:shelter,phone:'050-0000000',createdBy:'demo@example.com',createdAt:1,source:'',updatedAt:0,seriesId:sid,subRoom:sub||''}});
-  }
-}
-add(1,'היכל התרבות','אולם תיאטרון','17:00','19:00','חזרה למחזמר קהילתי',25,'נועה','מרחב מוגן','',8);
-add(1,'היכל התרבות','סטודיו','16:00','17:00','בלט ילדים',18,'נועה','מרחב מוגן','',8);
-add(1,'ורדים','סטודיו עליון','18:00','19:30','יוגה למבוגרים',15,'איתי','מקלט','',8);
-add(2,'המשכלה','כיתה קומה 1','10:00','12:00','מועדון גמלאים',30,'רונית','מרחב מוגן','',8);
-add(2,'בית ספר רבין','אולם ספורט','14:00','15:00','כדורסל לילדים',24,'אורי','מקלט','',8);
-add(2,'ורדים','סטודיו תחתון','17:00','18:00','התעמלות מכשירים',16,'איתי','מקלט','',8);
-add(3,'היכל התרבות','כיתה קטנה','09:00','11:00','קורס צילום',12,'דנה','מרחב מוגן','',6);
-add(3,'בית ספר רבין','אולם ספורט','16:00','17:30','קראטה',20,'אורי','מקלט','',8);
-add(3,'ארוע חוץ','פעילות חוץ','09:00','11:00','טיול משפחות בטבע',35,'דנה','','פארק נשר',6);
-add(4,'המשכלה','לובי','16:00','18:00','מפגש הורים',40,'רונית','מרחב מוגן','',1);
-add(4,'ספורטק','','17:00','19:00','אתגרים לנוער',14,'אורי','','מתחם האתגרים',4);
-add(5,'ארוע חוץ','פעילות חוץ','08:00','12:00','יום ניקיון בנחל',20,'רונית','','נחל נשר',1);
-add(0,'טיול','','08:00','16:00','טיול קהילה לפקיעין',40,'נועה','','פקיעין',1,1);
-['היכל התרבות','המשכלה','ורדים','בית ספר רבין','ארוע חוץ','ספורטק','טיול'].forEach(function(p,i){DB.places.push({id:'p'+i,data:{name:p,rooms:''}})});
-
-/* חיקוי google.script.run מעל הנתונים בזיכרון */
 function clone(o){return JSON.parse(JSON.stringify(o))}
+/* כל קריאה "לשרת" נענית מהנתונים בזיכרון. הפעולה היחידה שפונה לרשת היא טעינת הנתונים הראשונית. */
 function call(name,a){
   if(name==='init')return {email:'demo@example.com',role:'owner',name:'משתמשת הדגמה',names:{'demo@example.com':'משתמשת הדגמה'}};
   if(name==='directory')return {};
   if(name==='sendCode'||name==='verifyCode')return true;
-  if(name==='list'){var col=a[1],f=a[2],t=a[3];return DB[col].filter(function(o){return col!=='events'||((!f||o.data.date>=f)&&(!t||o.data.date<=t))}).map(clone)}
-  if(name==='write'){a[1].forEach(function(op){var arr=DB[op.col];var i=arr.findIndex(function(o){return o.id===op.id});
+  if(name==='list'){var col=a[1],f=a[2],t=a[3];return (DB[col]||[]).filter(function(o){return col!=='events'||((!f||o.data.date>=f)&&(!t||o.data.date<=t))}).map(clone)}
+  if(name==='write'){(a[1]||[]).forEach(function(op){var arr=DB[op.col]||(DB[op.col]=[]);var i=arr.findIndex(function(o){return o.id===op.id});
     if(op.op==='delete'){if(i>-1)arr.splice(i,1)}
     else if(op.op==='update'){if(i>-1)Object.assign(arr[i].data,op.data)}
     else{var o={id:op.id,data:Object.assign({},op.data)};if(i>-1)arr[i]=o;else arr.push(o)}});return null}
@@ -81,19 +55,52 @@ window.google={script:{
   history:{replace:function(){},push:function(){},setChangeHandler:function(){}}
 }};
 
+function el(tag,css,txt){var e=document.createElement(tag);if(css)e.setAttribute('style',css);if(txt)e.textContent=txt;return e}
+function intro(){
+  if(document.getElementById('demoIntro'))return;
+  var ov=el('div','position:fixed;inset:0;z-index:100000;background:rgba(30,10,40,.72);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Arial,sans-serif');
+  ov.id='demoIntro';
+  var box=el('div','background:#fff;color:#2b1b33;max-width:560px;width:100%;max-height:90vh;overflow:auto;border-radius:18px;padding:22px 24px;text-align:right;line-height:1.6;font-size:16px;box-shadow:0 12px 40px #0006');
+  box.appendChild(el('h2','margin:0 0 8px;font-size:22px;color:#4A2060','לוח פעילות שבועי לרשת מתנ"סים: הדגמה'));
+  box.appendChild(el('p','margin:6px 0','זה הלוח שבו העובדים מעדכנים את הפעילות השבועית של כל המבנים. מה שאתם רואים הוא הלוח האמיתי עם האירועים בפועל, עם שני הבדלים: מספרי הטלפון מוסתרים, ושכירויות ואירועים פרטיים לא מוצגים. אפשר להוסיף, לערוך ולמחוק כרצונכם. הכול נשאר רק בדף שלכם ולא נשמר במערכת, וברענון הוא חוזר למצב המקורי.'));
+  box.appendChild(el('h3','margin:14px 0 4px;font-size:17px','מה בנינו'));
+  var ul=el('ul','margin:0;padding-inline-start:20px');
+  ['לוח שבועי משותף לכל העובדים, בכל מכשיר, עם כניסה בקוד חד־פעמי שמגיע למייל.',
+   'הוספה, עריכה ושכפול, וסדרות שבועיות: משנים פעילות אחת, את הבאות, או את כולן.',
+   'מבנים עם חדרים. חובה לבחור חדר, ויש אזהרה כשחדר תפוס באותה שעה.',
+   'אירועי חוץ עם רמזור מזג אוויר (ירוק, צהוב, אדום) והתראה במייל 3 ימים לפני, יום לפני ובבוקר האירוע.',
+   'תצוגות: יום, שבוע, לפי מקום, לפי איש קשר, חיפוש מתקדם ותצוגת הפצה.',
+   'ייבוא וייצוא אקסל והדפסה.',
+   'מבוסס על Google Sheets ו־Apps Script, ללא עלות רישוי.'
+  ].forEach(function(t){ul.appendChild(el('li','margin:3px 0',t))});
+  box.appendChild(ul);
+  box.appendChild(el('p','margin:12px 0 0;color:#6b5a73;font-size:14px','ההדגמה מציגה שבועיים אחורה ועד 10 שבועות קדימה.'));
+  var btn=el('button','margin-top:16px;background:#4A2060;color:#fff;border:0;border-radius:12px;padding:12px 28px;font-size:17px;font-weight:700;cursor:pointer','מתחילים');
+  btn.onclick=function(){ov.remove()};
+  box.appendChild(btn);
+  ov.appendChild(box);document.body.appendChild(ov);
+}
 function show(src){
   document.open();document.write(src);document.close();
   var l=document.createElement('link');l.rel='icon';l.href='icon-512.png';document.head.appendChild(l);
-  var bar=document.createElement('div');
-  bar.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:99999;background:#E8743B;color:#fff;font:700 14px Arial,sans-serif;text-align:center;padding:6px 10px;direction:rtl');
-  bar.textContent='גרסת הדגמה: הנתונים הם דוגמה, ושינויים לא נשמרים';
+  var bar=el('div','position:fixed;top:0;left:0;right:0;z-index:99999;background:#E8743B;color:#fff;font:700 14px Arial,sans-serif;text-align:center;padding:6px 10px;direction:rtl;cursor:pointer','גרסת הדגמה: שינויים לא נשמרים. לחצו כאן להסבר על המערכת');
+  bar.onclick=intro;
   document.body.appendChild(bar);
   document.body.style.paddingTop='30px';
+  intro();
 }
-fetch(EXEC+'?src=1',{redirect:'follow'})
+function fail(m){document.getElementById('msg').textContent=m||'לא הצלחנו לטעון את ההדגמה. בדקו חיבור לאינטרנט ונסו שוב.'}
+fetch(EXEC,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'demoFeed',args:[]})})
+.then(function(r){return r.json()})
+.then(function(d){
+  var r=d&&d.result;
+  if(!r||r.off){fail('ההדגמה סגורה כרגע.');return Promise.reject('off')}
+  DB.events=r.events||[];DB.places=r.places||[];
+  return fetch(EXEC+'?src=1',{redirect:'follow'});
+})
 .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.text()})
 .then(show)
-.catch(function(){document.getElementById('msg').textContent='לא הצלחנו לטעון את ההדגמה. בדקו חיבור לאינטרנט ונסו שוב.'});
+.catch(function(e){if(e!=='off')fail()});
 })();
 </script>
 </body>
